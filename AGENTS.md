@@ -1,10 +1,10 @@
 # Agent Guide
 
-Last maintained: 2026-11-07 (Fly collector downsized to 256MB; in-progress premieres open like live broadcasts; channel removal deletes its data; logon task for immediate start at login; direct Google Drive backup; work continues on `main`).
+Last maintained: 2026-12-09 (YouTube links open in the Windows default browser instead of Chrome; Fly collector downsized to 256MB; in-progress premieres open like live broadcasts; channel removal deletes its data; logon task for immediate start at login; direct Google Drive backup; work continues on `main`).
 
 ## Current state
 
-- **Live Pulse (라이브 펄스)** is a single-user personal Windows tray app written in C# (.NET 10, WPF host + WebView2). It monitors YouTube channels in the background, shows notifications and opens Chrome for a live or scheduled broadcast. The HTML/CSS/JS dashboard in `src/renderer` is hosted in WebView2 through `native/LivePulse.Windows/bridge.js` (`window.livePulse`).
+- **Live Pulse (라이브 펄스)** is a single-user personal Windows tray app written in C# (.NET 10, WPF host + WebView2). It monitors YouTube channels in the background, shows notifications and opens the Windows default browser for a live or scheduled broadcast. The HTML/CSS/JS dashboard in `src/renderer` is hosted in WebView2 through `native/LivePulse.Windows/bridge.js` (`window.livePulse`).
 - The Electron app is retired: its installed copy was uninstalled on 2026-09-27 and `src/main.js`, `src/lib`, Electron scripts/tests, `package-lock.json` and the release workflow were removed. Git history (up to commit 94d53df) keeps them. Public GitHub Releases up to v1.12.1 remain Electron builds; do not publish new tags/installers unless the user asks for public distribution.
 - The user asked to reduce overengineering. Prefer focused fixes from real use; do not add speculative abstractions. After each completed task, commit and push `main` without asking (no tags/releases).
 
@@ -52,7 +52,7 @@ Last maintained: 2026-11-07 (Fly collector downsized to 256MB; in-progress premi
 - State reads must stay cheap (every refresh uses them): sample queries on `samples` include `source IN ('local','cloud')` so the `samples_by_time` index applies (without it each read scanned all 661K imported rows), and video endpoints use one prepared UNION statement per channel, comparing parsed instants rather than mixed-format strings. Measured 2026-09-27: about 400 ms to 120 ms per read. Chart dialogs open at once with a loading placeholder and fill when the scoped history arrives (about 0.2-0.3 s); the card sparkline always uses daily closes so dialog data never flattens it. `--ui-smoke-timing` prints open/close timings on an isolated probe copy.
 - The window and WebView2 `DefaultBackgroundColor` use the dashboard background `#0d0f14`, so recreating the WebView when opening from the tray never flashes white.
 - The X button closes to the tray by cancelling `Closing` and disposing the window on the next dispatcher turn; calling `Close()` inside `Closing` throws and previously killed the whole app. Smokes close through `window.Close()` (the real X path). Unhandled UI exceptions are logged to `runtime-error.log` and do not end the tray app. No balloon is shown on close (user preference).
-- Tray menu: open, refresh now, Windows login toggle, quit; left click opens. Notifications are tray balloons whose click opens the validated YouTube URL in Chrome.
+- Tray menu: open, refresh now, Windows login toggle, quit; left click opens. Notifications are tray balloons whose click opens the validated YouTube URL in the Windows default browser (shell execute; Chrome is no longer forced since 2026-12-09).
 
 ## User-facing principles
 

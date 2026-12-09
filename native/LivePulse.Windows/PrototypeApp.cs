@@ -565,24 +565,17 @@ internal sealed class PrototypeApp : System.Windows.Application
         return new { ok = true };
     }
 
-    // Chrome when installed (the user's signed-in browser), otherwise the default browser.
+    // The Windows default browser (user request 2026-12-09: switched to Brave).
     private static void LaunchBrowser(Uri uri)
     {
-        var candidates = new[]
+        try
         {
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Google", "Chrome", "Application", "chrome.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                "Google", "Chrome", "Application", "chrome.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
-                "Google", "Chrome", "Application", "chrome.exe")
-        };
-        var chrome = candidates.FirstOrDefault(File.Exists);
-        var start = chrome is null ? new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }
-            : new ProcessStartInfo(chrome) { UseShellExecute = false, CreateNoWindow = true,
-                WindowStyle = ProcessWindowStyle.Hidden };
-        if (chrome is not null) start.ArgumentList.Add(uri.AbsoluteUri);
-        _ = Process.Start(start) ?? throw new IOException("브라우저를 열지 못했습니다.");
+            using var _ = Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            throw new IOException("기본 브라우저를 열지 못했습니다.", error);
+        }
     }
 
     internal Task ShowNotificationAsync(MonitorNotification notification, CancellationToken cancellationToken)

@@ -1,6 +1,6 @@
 # Live Pulse handoff
 
-Last updated: 2026-11-07
+Last updated: 2026-12-09
 
 Rules and invariants live in `AGENTS.md`; user-facing setup is in `README.md` and `native/README.md`. Earlier history (Electron releases v1.x, the 2026-09-22 data recovery, the staged C# migration, the Codex MSIX incident) is in Git history up to commit 94d53df.
 
@@ -11,6 +11,10 @@ Rules and invariants live in `AGENTS.md`; user-facing setup is in `README.md` an
 - **Electron:** fully retired. The installed copy was uninstalled; its source, scripts, Electron-only tests, `package-lock.json`, the release workflow and `docs/migration-csharp-webview2.md` were removed. `package.json` only runs `node --test` (renderer math and the cloud collector).
 - **Cloud:** the Fly collector writes subscriber/view statistics to Upstash every minute; the app syncs them and treats them as the primary history (see "Cloud-first records" below).
 - **Agent tooling:** Claude Code CLI 2.1.283 is installed at `%USERPROFILE%\.local\bin\claude.exe` (added to the user PATH). The `upstash-redis` MCP server in `.mcp.json` is connected with the read-only token and returned the `live-pulse:v1:metadata` and `live-pulse:v1:samples` keys. `.git` is owned by the Codex sandbox account, so this folder was added to the user's global git `safe.directory`.
+
+## What was done on 2026-12-09
+
+- **YouTube links open in the default browser (user request).** The user switched the Windows default browser to Brave; `PrototypeApp.LaunchBrowser` used to prefer an installed `chrome.exe`. It now always shell-executes the validated YouTube URL, so Windows opens it in the default browser. Settings labels and README say "브라우저" instead of "Chrome".
 
 ## What was done on 2026-11-07
 
@@ -72,7 +76,7 @@ CORE_TESTS_PASSED, NATIVE_STORE_TESTS_PASSED, DataMigration SELF_TEST_PASSED, NA
 
 ## Open items
 
-- A real live-broadcast Chrome open and balloon click on the native app has not been observed yet.
+- A real live-broadcast browser open and balloon click on the native app has not been observed yet.
 - The Data API path is covered by fixtures only (no key is configured).
 - Five events created before 2026-09-27 have no stored time; the UI shows the cloud (or local) publish time for them. Three of them were false "new video" alerts for June/July videos; the 2-day rule prevents new ones.
 - The cloud collector excludes live/upcoming items and community posts, and its `seenAt` is a last-seen, not first-seen, time.

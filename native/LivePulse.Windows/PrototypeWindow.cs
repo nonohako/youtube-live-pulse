@@ -229,7 +229,7 @@ internal sealed class PrototypeWindow : Window
         if (!app.IsPersonal) _layout.Children.Add(new TextBlock
         {
             Text = app.HasRealState
-                ? "격리 감시 데이터 표시 중 · 실제 알림과 Chrome 열기는 아직 연결되지 않았습니다."
+                ? "격리 감시 데이터 표시 중 · 실제 알림과 브라우저 열기는 아직 연결되지 않았습니다."
                 : "마이그레이션 수명 시제품 · 실제 감시는 아직 연결되지 않았습니다.",
             Padding = new Thickness(12),
             Background = System.Windows.Media.Brushes.DarkSlateBlue,
