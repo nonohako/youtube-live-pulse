@@ -103,13 +103,15 @@ class Collector {
   async collect() {
     if (this.running) return false;
     this.running = true;
+    // The minute this run started owns the sample, however long the API calls take.
+    const at = Math.floor(this.now() / MINUTE) * MINUTE;
     try {
       const channels = await this.api('channels', { part: 'snippet,statistics,contentDetails', id: this.channelIds.join(',') });
       const idsByChannel = new Map();
       for (const channel of channels) {
         if (!this.channelIds.includes(channel.id)) continue;
         let cached = this.playlists.get(channel.id);
-        if (!cached || this.now() - cached.at >= 5 * MINUTE) {
+        if (!cached || at - cached.at >= 5 * MINUTE) {
           const playlistId = channel.contentDetails?.relatedPlaylists?.uploads;
           if (!playlistId) continue;
           const items = [];
@@ -120,7 +122,7 @@ class Collector {
             pageToken = data.nextPageToken;
             if (!pageToken) break;
           }
-          cached = { at: this.now(), ids: items.map((item) => item.contentDetails?.videoId).filter((id) => /^[\w-]{11}$/.test(id || '')) };
+          cached = { at, ids: items.map((item) => item.contentDetails?.videoId).filter((id) => /^[\w-]{11}$/.test(id || '')) };
           this.playlists.set(channel.id, cached);
         }
         idsByChannel.set(channel.id, cached.ids);
@@ -136,7 +138,7 @@ class Collector {
           if (state && !state.excluded && !eligible.includes(id)) continue;
           const interval = state?.excluded ? 5 * MINUTE : fast.has(id) ? MINUTE
             : rank < 50 || (state?.rate || 0) >= 10 ? 5 * MINUTE : 60 * MINUTE;
-          if (!state || this.now() - state.at >= interval) due.add(id);
+          if (!state || at - state.at >= interval) due.add(id);
         }
       }
       const ids = [...due];
@@ -145,17 +147,17 @@ class Collector {
         videos.push(...await this.api('videos', { part: 'snippet,statistics', id: ids.slice(i, i + 50).join(',') }));
       }
       const updates = new Map();
-      for (const id of ids) updates.set(id, { at: Math.floor(this.now() / MINUTE) * MINUTE, count: null, rate: 0, excluded: true });
+      for (const id of ids) updates.set(id, { at, count: null, rate: 0, excluded: true });
       for (const video of videos) {
         const count = validCount(video.statistics?.viewCount);
         const previous = this.videoState.get(video.id);
-        const elapsed = previous ? (this.now() - previous.at) / MINUTE : 0;
+        const elapsed = previous ? (at - previous.at) / MINUTE : 0;
         const rate = elapsed > 0 && count !== null && previous.count !== null ? Math.max(0, (count - previous.count) / elapsed) : 0;
-        updates.set(video.id, { at: Math.floor(this.now() / MINUTE) * MINUTE, count, rate: previous ? 0.5 * rate + 0.5 * previous.rate : rate,
+        updates.set(video.id, { at, count, rate: previous ? 0.5 * rate + 0.5 * previous.rate : rate,
           excluded: video.snippet?.liveBroadcastContent !== 'none' });
       }
       const metadata = {};
-      const sample = { at: Math.floor(this.now() / MINUTE) * MINUTE, channels: [] };
+      const sample = { at, channels: [] };
       for (const channel of channels) {
         if (!this.channelIds.includes(channel.id)) continue;
         // videos.list response order is not a chronology guarantee; preserve playlist order.

@@ -29,6 +29,14 @@ function createServer({ store, collector, readToken }) {
   });
 }
 
+// setInterval drifted about 13 ms a minute, so every three days or so a run finished in the next
+// minute and left the minute before it without a sample. Runs now start at a fixed second of each
+// wall-clock minute instead.
+const TICK_OFFSET = 5_000;
+function nextTickAt(now) {
+  return (Math.floor((now - TICK_OFFSET) / MINUTE) + 1) * MINUTE + TICK_OFFSET;
+}
+
 if (require.main === module) {
   const store = new RedisStore(process.env.UPSTASH_REDIS_REST_URL, process.env.UPSTASH_REDIS_REST_TOKEN);
   const collector = new Collector({ store, channelIds: (process.env.CHANNEL_IDS || '').split(',').filter(Boolean), apiKey: process.env.YOUTUBE_API_KEY });
@@ -38,9 +46,20 @@ if (require.main === module) {
     await collector.collect();
     console.log(JSON.stringify({ at: collector.lastSuccessAt, error: collector.lastError }));
   };
+  let timer;
+  const schedule = () => {
+    const target = nextTickAt(Date.now());
+    const fire = () => {
+      // A timer may fire a few ms early; wait for the target so a minute is never run twice.
+      if (Date.now() < target) { timer = setTimeout(fire, target - Date.now()); return; }
+      schedule();
+      void tick();
+    };
+    timer = setTimeout(fire, target - Date.now());
+  };
   void tick();
-  const timer = setInterval(tick, MINUTE);
-  process.on('SIGTERM', () => { clearInterval(timer); server.close(); });
+  schedule();
+  process.on('SIGTERM', () => { clearTimeout(timer); server.close(); });
 }
 
-module.exports = { createServer };
+module.exports = { createServer, nextTickAt };

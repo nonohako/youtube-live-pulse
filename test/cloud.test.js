@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { Collector, RedisStore, RETENTION_MS, validCount } = require('../cloud/collector');
-const { createServer } = require('../cloud/server');
+const { createServer, nextTickAt } = require('../cloud/server');
 const CID = 'UCtKtCiaWRz-d3EZn2xd1mdA';
 const VID = 'mFM2hP5LEhM';
 const NOW = Math.floor(Date.now() / 60_000) * 60_000;
@@ -130,4 +130,38 @@ test('Redis caches metadata and stays within the one-desktop free command budget
   assert.ok((commands - 1) * 24 * 31 < 250000);
   const restarted = new RedisStore('https://example.upstash.io', 'secret', async (_url, options) => ({ok: true, json: async () => JSON.parse(options.body).map(c => ({result: c[0] === 'GET' ? JSON.stringify(store.metadataCache) : []}))}));
   assert.equal((await restarted.read(0)).metadata[CID].videos[VID].title, 'Video');
+});
+
+test('수집이 다음 분까지 걸려도 시작한 분에 기록한다', async () => {
+  let t = NOW + 59_000, saved;
+  const collector = new Collector({ channelIds: [CID], apiKey: 'test', now: () => t,
+    store: { save: async (sample) => { saved = sample; } },
+    fetcher: async (url) => {
+      t += 1_000;
+      const items = url.pathname.endsWith('/channels')
+        ? [{ id: CID, snippet: { title: '채널' }, statistics: { subscriberCount: '100' }, contentDetails: { relatedPlaylists: { uploads: 'UUtest' } } }]
+        : url.pathname.endsWith('/playlistItems') ? [{ contentDetails: { videoId: VID } }]
+          : [{ id: VID, snippet: { channelId: CID, liveBroadcastContent: 'none' }, statistics: { viewCount: '5' } }];
+      return { ok: true, json: async () => ({ items }) };
+    }
+  });
+  assert.equal(await collector.collect(), true);
+  assert.ok(t >= NOW + 60_000);
+  assert.equal(saved.at, NOW);
+});
+
+test('수집 예약은 매분 같은 초에 맞춰 한 분도 건너뛰거나 겹치지 않는다', () => {
+  assert.equal(nextTickAt(NOW + 40_000), NOW + 65_000);
+  assert.equal(nextTickAt(NOW + 3_000), NOW + 5_000);
+  assert.equal(nextTickAt(NOW + 4_998), NOW + 5_000);
+  // Each run schedules the next from its (slightly late) start time.
+  let at = NOW + 5_000;
+  const minutes = new Set();
+  for (let i = 0; i < 5_000; i++) {
+    const started = at + (i % 7) * 40;
+    minutes.add(Math.floor(started / 60_000));
+    at = nextTickAt(started);
+  }
+  assert.equal(minutes.size, 5_000);
+  assert.equal(at, NOW + 5_000 + 5_000 * 60_000);
 });
